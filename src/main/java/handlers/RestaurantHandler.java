@@ -4,16 +4,15 @@ import com.sun.net.httpserver.HttpExchange;
 import domain.Dish;
 import domain.DishCategory;
 import domain.Restaurant;
-import repository.RestaurantRepository;
+import managers.RestaurantManager;
 
 import java.io.IOException;
-import java.net.URI;
 import java.util.stream.Collectors;
 
 public class RestaurantHandler extends BaseHandler {
-    private final RestaurantRepository repo;
+    private final RestaurantManager manager;
 
-    public RestaurantHandler(RestaurantRepository repo) { this.repo = repo; }
+    public RestaurantHandler(RestaurantManager manager) { this.manager = manager; }
 
     @Override
     public void handle(HttpExchange ex) throws IOException {
@@ -39,12 +38,12 @@ public class RestaurantHandler extends BaseHandler {
     }
 
     private void listAll(HttpExchange ex) throws IOException {
-        String json = "[" + repo.findAll().stream().map(this::toJson).collect(Collectors.joining(",")) + "]";
+        String json = "[" + manager.findAll().stream().map(this::toJson).collect(Collectors.joining(",")) + "]";
         sendJson(ex, 200, json);
     }
 
     private void getOne(HttpExchange ex, String name) throws IOException {
-        var r = repo.findByName(name.replace("%20"," "));
+        var r = manager.findByName(name.replace("%20"," "));
         if (r.isEmpty()) { sendText(ex, 404, "Restaurant not found"); return; }
         sendJson(ex, 200, toJson(r.get()));
     }
@@ -54,13 +53,13 @@ public class RestaurantHandler extends BaseHandler {
         var parts = body(ex).trim().split("\\|");
         if (parts.length < 3) { sendText(ex, 400, "Expected: name|cuisine|priceRange"); return; }
         var r = new Restaurant(parts[0].trim(), parts[1].trim(), parts[2].trim());
-        repo.save(r);
+        manager.save(r);
         sendJson(ex, 201, toJson(r));
     }
 
     // body CSV: dishName|desc|price|category|type
     private void addDish(HttpExchange ex, String restNameEncoded) throws IOException {
-        var rest = repo.findByName(restNameEncoded.replace("%20"," "));
+        var rest = manager.findByName(restNameEncoded.replace("%20"," "));
         if (rest.isEmpty()) { sendText(ex, 404, "Restaurant not found"); return; }
         var p = body(ex).trim().split("\\|");
         if (p.length < 5) { sendText(ex, 400, "Expected: name|desc|price|category|type"); return; }
